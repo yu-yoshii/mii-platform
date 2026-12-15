@@ -274,29 +274,6 @@
     </a>
 
     <div class="panel send-panel">
-        <h3>📊 画像データ解析送信</h3>
-        <p id="status" style="color:var(--danger); font-size:0.85em; font-weight:600; margin-top:-10px; margin-bottom:15px;">接続中...</p>
-        
-        <div class="input-group">
-            <label>実験名 (プロジェクト名)</label>
-            <input type="text" id="project_name" placeholder="例: 実験1">
-        </div>
-        <div class="input-group">
-            <label>試料名 (マテリアル)</label>
-            <input type="text" id="material_name" placeholder="例: サンプルA">
-        </div>
-        <div class="input-group">
-            <label>実験条件・メモ</label>
-            <input type="text" id="message" placeholder="例: 温度25℃, 濃度10%">
-        </div>
-        <div class="input-group">
-            <label>画像ファイル</label>
-            <input type="file" id="image_file" multiple>
-        </div>
-        <button class="btn-success" onclick="send()">画像を解析して保存</button>
-
-        <div style="margin: 30px 0; border-top: 2px dashed var(--border);"></div>
-
         <h3>📈 汎用実験CSVデータ送信</h3>
         <div class="input-group">
             <label for="csv_existing_group">既存の実験セットに追加（任意）</label>
@@ -304,7 +281,7 @@
                 <option value="">新しい実験セットを作成</option>
             </select>
             <small id="csv_existing_group_status" style="display:block; color:#64748b; margin-top:5px;">
-                既存セットを選ぶと、名前・条件列・結果列を自動で引き継ぎます。
+                新規登録時はCSVファイル名をセット名として使います。既存セットを選ぶと、そのセットにCSVを追加します。
             </small>
         </div>
         <div class="input-group">
@@ -315,20 +292,11 @@
             <label>試料名 (マテリアル)</label>
             <input type="text" id="csv_material_name" placeholder="例: サンプルA(物性)">
         </div>
-        <div class="input-group">
-            <label>分野</label>
-            <input type="text" id="csv_domain" placeholder="例: MI、EMC、光学">
-        </div>
-        <div class="input-group">
-            <label>実験セット名（同じ実験のCSVには同じ名前）</label>
-            <input type="text" id="csv_experiment_name" placeholder="例: RC回路の応答測定" oninput="updateCsvRoleValidity()">
-            <small style="display:block; color:#64748b; margin-top:5px;">
-                同じプロジェクト・試料・分野・セット名のCSVをまとめて学習します。
-            </small>
-        </div>
+        <input type="hidden" id="csv_domain" value="未分類">
+        <input type="hidden" id="csv_experiment_name">
         <div class="input-group">
             <label>CSVファイル（1行目は列名、以降は測定値）</label>
-            <input type="file" id="csv_file" accept=".csv,text/csv" onchange="previewCSV()">
+            <input type="file" id="csv_file" accept=".csv,text/csv" onchange="handleCsvFileSelection()">
         </div>
         <div id="csv_role_editor" style="display:none; margin:15px 0;">
             <p style="font-size:0.9em; color:#64748b;">
@@ -346,6 +314,28 @@
                 <button class="btn-primary" onclick="downloadExcel()" style="margin:0;">Excel保存</button>
             </div>
         </div>
+
+        <div style="margin: 30px 0; border-top: 2px dashed var(--border);"></div>
+
+        <h3>📊 画像データ解析送信</h3>
+        <p id="status" style="color:var(--danger); font-size:0.85em; font-weight:600; margin-top:-10px; margin-bottom:15px;">接続中...</p>
+        <div class="input-group">
+            <label>実験名 (プロジェクト名)</label>
+            <input type="text" id="project_name" placeholder="例: 実験1">
+        </div>
+        <div class="input-group">
+            <label>試料名 (マテリアル)</label>
+            <input type="text" id="material_name" placeholder="例: サンプルA">
+        </div>
+        <div class="input-group">
+            <label>実験条件・メモ</label>
+            <input type="text" id="message" placeholder="例: 温度25℃, 濃度10%">
+        </div>
+        <div class="input-group">
+            <label>画像ファイル</label>
+            <input type="file" id="image_file" multiple>
+        </div>
+        <button class="btn-success" onclick="send()">画像を解析して保存</button>
     </div>
 
     <div class="panel project-panel">
@@ -434,6 +424,15 @@
             ) || null;
         }
 
+        function handleCsvFileSelection() {
+            const file = document.getElementById('csv_file').files[0];
+            if (file && !selectedExistingExperimentSet()) {
+                document.getElementById('csv_experiment_name').value =
+                    file.name.replace(/\.[^.]+$/, '') || file.name;
+            }
+            previewCSV();
+        }
+
         async function loadExistingExperimentSets(selectedId = '') {
             const select = document.getElementById('csv_existing_group');
             const status = document.getElementById('csv_existing_group_status');
@@ -450,7 +449,7 @@
                     new Option('新しい実験セットを作成', ''),
                     ...existingExperimentSets.map(experiment => new Option(
                         `${experiment.experiment_name} / ${experiment.material_name} / ` +
-                        `${experiment.project_name} / ${experiment.domain} ` +
+                        `${experiment.project_name} ` +
                         `(${experiment.run_count}件・${experiment.point_count}行)`,
                         experiment.id
                     ))
@@ -459,7 +458,7 @@
                     experiment => experiment.id === selectedId
                 ) ? selectedId : '';
                 status.textContent = existingExperimentSets.length
-                    ? '選択すると名前と条件・結果列の設定を引き継いで、同じセットにCSVを追加します。'
+                    ? '新規登録時はCSV名をセット名として登録します。既存セットを選択すると同じセットに追加します。'
                     : '追加できる既存セットはありません。新しいセットを作成してください。';
             } catch (error) {
                 existingExperimentSets = [];
@@ -499,6 +498,11 @@
                 );
             } else {
                 newExperimentMetadata = null;
+                const file = document.getElementById('csv_file').files[0];
+                if (file) {
+                    fields.experiment_name.value =
+                        file.name.replace(/\.[^.]+$/, '') || file.name;
+                }
             }
             if (document.getElementById('csv_file').files.length) {
                 await previewCSV();
@@ -607,7 +611,7 @@
                     `追加先: ${experiment.experiment_name}。条件列と結果列は既存セットの設定を使用します。`;
             } else {
                 status.textContent =
-                    '既存セットを選ぶと、名前・条件列・結果列を自動で引き継ぎます。';
+                    '新規登録時はCSV名をセット名として登録します。既存セットを選ぶと条件列・結果列を引き継ぎます。';
             }
             document.getElementById('save_csv_button').disabled =
                 document.getElementById('csv_file').files.length === 0 ||
@@ -624,7 +628,7 @@
             const experimentName = document.getElementById('csv_experiment_name').value.trim();
 
             if (fileInput.files.length === 0) return alert("CSVファイルを選択してください");
-            if (!experimentName) return alert("実験セット名を入力してください。");
+            if (!experimentName) return alert("CSVファイルを選び直してください。");
 
             const roles = [...document.querySelectorAll('#csv_column_roles select')];
             const inputColumns = roles.filter(select => select.value === 'input').map(select => select.dataset.column);
@@ -947,10 +951,7 @@
             document.getElementById('sort_btn').innerText = isNewest ? "古い順" : "新しい順";
             updateUI(); 
         };
-        document.getElementById('csv_existing_group').addEventListener(
-            'change',
-            applyExistingExperimentSet
-        );
+        document.getElementById('csv_existing_group').addEventListener('change', applyExistingExperimentSet);
         loadExistingExperimentSets();
     </script>
 </body>
